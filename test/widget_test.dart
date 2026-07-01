@@ -1,19 +1,13 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:sprout_nature_explorer/main.dart';
+import 'package:sprout_nature_explorer/app/nature_explorer_app.dart';
 
 void main() {
-  testWidgets('renders balloon pop adventure screen', (WidgetTester tester) async {
-    await tester.pumpWidget(const BalloonPopAdventureApp());
+  testWidgets('renders Nature Explorer home screen', (WidgetTester tester) async {
+    await tester.pumpWidget(const NatureExplorerApp());
 
+    expect(find.text('Nature Explorer'), findsOneWidget);
     expect(find.text('Balloon Pop Adventure'), findsOneWidget);
-    expect(find.textContaining('Tap the balloons'), findsOneWidget);
+    expect(find.text('Nature Hunt Adventure'), findsOneWidget);
   });
 }
