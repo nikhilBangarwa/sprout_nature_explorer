@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/gradient_scaffold.dart';
+import '../../../core/services/progress_service.dart';
+import '../../balloon_pop/services/balloon_audio_service.dart';
 import '../domain/nature_label_matcher.dart';
 import '../services/camera_capture_service.dart';
 import '../services/nature_label_service.dart';
@@ -14,7 +16,7 @@ import 'widgets/hunt_completion_overlay.dart';
 import 'widgets/hunt_progress_card.dart';
 import 'widgets/nature_detection_results.dart';
 
-/// Nature Hunt Adventure — camera-based flower finding challenge (Task 4).
+/// Nature Hunt Adventure — camera-based flower finding challenge.
 class NatureHuntScreen extends StatefulWidget {
   const NatureHuntScreen({super.key});
 
@@ -28,6 +30,7 @@ class _NatureHuntScreenState extends State<NatureHuntScreen> {
   final CameraCaptureService _cameraService = CameraCaptureService();
   final NatureLabelService _labelService = NatureLabelService();
   final NatureLabelMatcher _matcher = const NatureLabelMatcher();
+  final BalloonAudioService _audioService = BalloonAudioService();
 
   bool _isLoading = true;
   bool _isAnalyzing = false;
@@ -57,6 +60,7 @@ class _NatureHuntScreenState extends State<NatureHuntScreen> {
 
       await _cameraService.initialize();
       await _labelService.initialize();
+      await _audioService.initialize();
 
       if (!mounted) {
         return;
@@ -81,6 +85,7 @@ class _NatureHuntScreenState extends State<NatureHuntScreen> {
   void dispose() {
     unawaited(_cameraService.dispose());
     unawaited(_labelService.dispose());
+    unawaited(_audioService.dispose());
     super.dispose();
   }
 
@@ -113,6 +118,10 @@ class _NatureHuntScreenState extends State<NatureHuntScreen> {
         nextFlowerCount = (_flowerCount + 1).clamp(0, _targetFlowerCount);
         completed = nextFlowerCount >= _targetFlowerCount;
         showBurst = true;
+        
+        // Add 1 star persistently to the global bank
+        ProgressService.instance.addStars(1);
+        unawaited(_audioService.playPop());
       }
 
       setState(() {
@@ -130,6 +139,12 @@ class _NatureHuntScreenState extends State<NatureHuntScreen> {
             setState(() => _showStarBurst = false);
           }
         });
+      }
+
+      if (completed) {
+        // Complete the Nature Hunt high score (Unlocks Nature Ranger Badge)
+        ProgressService.instance.registerNatureHuntScore(nextFlowerCount);
+        unawaited(_audioService.playCelebration());
       }
     } catch (error) {
       debugPrint('NatureHunt: capture/analyze failed: $error');
@@ -182,6 +197,7 @@ class _NatureHuntScreenState extends State<NatureHuntScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Top Header Row
                 Row(
                   children: [
                     IconButton.filled(
@@ -195,25 +211,33 @@ class _NatureHuntScreenState extends State<NatureHuntScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Nature Hunt Adventure',
+                        'Nature Hunt',
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontSize: isCompact ? 20 : 24,
+                              fontSize: isCompact ? 22 : 26,
                             ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
+
+                // Progress notebook card
                 HuntProgressCard(
                   flowerCount: _flowerCount,
                   targetCount: _targetFlowerCount,
                   challengeCompleted: _challengeCompleted,
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
+
+                // Pip the Seedling Instruction Card
+                _buildPipGuide(),
+
+                // Live Camera / Photo Preview Area
                 Expanded(
                   child: _buildCameraArea(isCompact),
                 ),
                 const SizedBox(height: 12),
+
                 if (_errorMessage != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -226,14 +250,7 @@ class _NatureHuntScreenState extends State<NatureHuntScreen> {
                       ),
                     ),
                   ),
-                Text(
-                  _challengeCompleted
-                      ? 'Great exploring! Tap Play Again for another hunt.'
-                      : 'Point your camera at a flower, then tap Capture!',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
               ],
             ),
           ),
@@ -247,6 +264,56 @@ class _NatureHuntScreenState extends State<NatureHuntScreen> {
               compactLayout: isCompact,
               onPlayAgain: _resetChallenge,
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPipGuide() {
+    String pipSpeech;
+    if (_isAnalyzing) {
+      pipSpeech = "Pip: Hmm... let me look closely at this photo! 🔍";
+    } else if (_challengeCompleted) {
+      pipSpeech = "Pip: Hurray! You're a certified Nature Ranger! 🏆";
+    } else if (_capturedImagePath != null) {
+      if (_lastMatch?.foundFlower == true) {
+        pipSpeech = "Pip: Wow! A beautiful flower! Stamp it in your book! 🌸";
+      } else {
+        pipSpeech = "Pip: I didn't see a flower there. Let's try again! 🔄";
+      }
+    } else {
+      pipSpeech = "Pip: Can you find a colorful flower? Tap Capture to show me! 🌱";
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.meadowGreen.withValues(alpha: 0.35), width: 2),
+        boxShadow: const [
+          BoxShadow(
+            color: Colors.black12,
+            blurRadius: 6,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          const Text('🌱', style: TextStyle(fontSize: 32)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              pipSpeech,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.forestPurple,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -284,48 +351,73 @@ class _NatureHuntScreenState extends State<NatureHuntScreen> {
       );
     }
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          CameraPreview(controller),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 18,
-            child: FilledButton.icon(
-              onPressed: _isAnalyzing ? null : _captureAndAnalyze,
-              icon: _isAnalyzing
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.camera_rounded, size: 28),
-              label: Text(_isAnalyzing ? 'Looking...' : 'Capture Flower'),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppTheme.meadowGreen,
-                foregroundColor: Colors.white,
-                minimumSize: const Size.fromHeight(64),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: AppTheme.meadowGreen, width: 6),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CameraPreview(controller),
+            // Leafy corner decorations
+            const Positioned(
+              left: 10,
+              top: 10,
+              child: Text('🌿', style: TextStyle(fontSize: 24)),
+            ),
+            const Positioned(
+              right: 10,
+              top: 10,
+              child: Text('🌿', style: TextStyle(fontSize: 24)),
+            ),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 18,
+              child: FilledButton.icon(
+                onPressed: _isAnalyzing ? null : _captureAndAnalyze,
+                icon: _isAnalyzing
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.camera_rounded, size: 28),
+                label: Text(_isAnalyzing ? 'Looking...' : 'Capture Flower'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.meadowGreen,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(64),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildPreviewPanel(bool isCompact) {
     final match = _lastMatch;
+    final foundFlower = match?.foundFlower ?? false;
 
     return Container(
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.95),
         borderRadius: BorderRadius.circular(28),
+        boxShadow: const [
+          BoxShadow(
+            color: Colors.black12,
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -354,35 +446,31 @@ class _NatureHuntScreenState extends State<NatureHuntScreen> {
                     foundMessages: _matcher.foundMessages(match),
                   ),
                 const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _challengeCompleted ? null : _retakePhoto,
-                        icon: const Icon(Icons.refresh_rounded),
-                        label: const Text('Retake'),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(56),
-                        ),
+                
+                // Kid-friendly action button
+                if (!_challengeCompleted)
+                  if (foundFlower)
+                    FilledButton.icon(
+                      onPressed: _retakePhoto,
+                      icon: const Icon(Icons.directions_run_rounded, size: 26),
+                      label: const Text('Find Next! 🏃‍♂️'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.actionGreen,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(58),
+                      ),
+                    )
+                  else
+                    FilledButton.icon(
+                      onPressed: _retakePhoto,
+                      icon: const Icon(Icons.refresh_rounded, size: 26),
+                      label: const Text('Try Again! 🔄'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFFFB703),
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(58),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _challengeCompleted || _isAnalyzing
-                            ? null
-                            : _captureAndAnalyze,
-                        icon: const Icon(Icons.camera_rounded),
-                        label: const Text('Capture'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.meadowGreen,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size.fromHeight(56),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
               ],
             ),
           ),

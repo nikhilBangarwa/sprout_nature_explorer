@@ -3,10 +3,13 @@ import 'dart:math' as math;
 
 import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/balloon_audio_service.dart';
+import '../../../core/services/progress_service.dart';
+import '../../../core/theme/app_theme.dart';
 
-/// Balloon Pop Adventure — Task 2 activity screen.
+/// Balloon Pop Adventure — Activity screen.
 class BalloonPopAdventureScreen extends StatefulWidget {
   const BalloonPopAdventureScreen({super.key});
 
@@ -33,6 +36,10 @@ class _BalloonPopAdventureScreenState extends State<BalloonPopAdventureScreen>
   bool _challengeCompleted = false;
   bool _showCelebrationMessage = false;
 
+  static const List<String> _balloonEmojis = [
+    '😊', '⭐', '❤️', '🍃', '🐱', '🐻', '🌈', '🍭', '🦁', '🦉', '🎨', '🧩'
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -48,8 +55,6 @@ class _BalloonPopAdventureScreenState extends State<BalloonPopAdventureScreen>
     super.dispose();
   }
 
-  // Builds a fresh set of balloons with large touch targets and responsive
-  // normalized positions so the layout adapts across phones and tablets.
   void _generateBalloons() {
     final colors = <Color>[
       const Color(0xFFFF6B6B),
@@ -69,6 +74,7 @@ class _BalloonPopAdventureScreenState extends State<BalloonPopAdventureScreen>
           color: colors[0],
           sizeFactor: 0.25,
           swayDurationMs: 2800,
+          emoji: _balloonEmojis[0 % _balloonEmojis.length],
         ),
         _BalloonData(
           id: _nextBalloonId++,
@@ -76,6 +82,7 @@ class _BalloonPopAdventureScreenState extends State<BalloonPopAdventureScreen>
           color: colors[1],
           sizeFactor: 0.23,
           swayDurationMs: 3200,
+          emoji: _balloonEmojis[1 % _balloonEmojis.length],
         ),
         _BalloonData(
           id: _nextBalloonId++,
@@ -83,6 +90,7 @@ class _BalloonPopAdventureScreenState extends State<BalloonPopAdventureScreen>
           color: colors[2],
           sizeFactor: 0.24,
           swayDurationMs: 3000,
+          emoji: _balloonEmojis[2 % _balloonEmojis.length],
         ),
         _BalloonData(
           id: _nextBalloonId++,
@@ -90,6 +98,7 @@ class _BalloonPopAdventureScreenState extends State<BalloonPopAdventureScreen>
           color: colors[3],
           sizeFactor: 0.26,
           swayDurationMs: 3400,
+          emoji: _balloonEmojis[3 % _balloonEmojis.length],
         ),
         _BalloonData(
           id: _nextBalloonId++,
@@ -97,6 +106,7 @@ class _BalloonPopAdventureScreenState extends State<BalloonPopAdventureScreen>
           color: colors[4],
           sizeFactor: 0.25,
           swayDurationMs: 2900,
+          emoji: _balloonEmojis[4 % _balloonEmojis.length],
         ),
         _BalloonData(
           id: _nextBalloonId++,
@@ -104,6 +114,7 @@ class _BalloonPopAdventureScreenState extends State<BalloonPopAdventureScreen>
           color: colors[5],
           sizeFactor: 0.24,
           swayDurationMs: 3100,
+          emoji: _balloonEmojis[5 % _balloonEmojis.length],
         ),
       ]);
   }
@@ -123,10 +134,17 @@ class _BalloonPopAdventureScreenState extends State<BalloonPopAdventureScreen>
       _stars.add(_StarBurst(id: _nextStarId++, alignment: balloon.alignment));
     });
 
+    // Provide haptic pop feel
+    unawaited(HapticFeedback.mediumImpact());
     unawaited(_audioService.playPop());
+    
+    // Save progress dynamically to global Star Bank
+    ProgressService.instance.addStars(1);
+    
     _removeStarLater(_nextStarId - 1);
 
     if (didCompleteChallenge) {
+      ProgressService.instance.registerBalloonPopScore(nextScore);
       _startCelebration();
     } else {
       _respawnBalloonLater(balloon.id);
@@ -152,7 +170,7 @@ class _BalloonPopAdventureScreenState extends State<BalloonPopAdventureScreen>
   }
 
   void _removeStarLater(int starId) {
-    Future<void>.delayed(const Duration(milliseconds: 750), () {
+    Future<void>.delayed(const Duration(milliseconds: 900), () {
       if (!mounted) {
         return;
       }
@@ -195,6 +213,7 @@ class _BalloonPopAdventureScreenState extends State<BalloonPopAdventureScreen>
           color: colors[_random.nextInt(colors.length)],
           sizeFactor: 0.22 + _random.nextDouble() * 0.06,
           swayDurationMs: 2600 + _random.nextInt(1000),
+          emoji: _balloonEmojis[_random.nextInt(_balloonEmojis.length)],
         );
       });
     });
@@ -347,16 +366,29 @@ class _ScoreBoard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(28),
+        boxShadow: const [
+          BoxShadow(
+            color: Colors.black12,
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         children: [
+          // Navigation Back Button
+          IconButton(
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.arrow_back_rounded, color: AppTheme.forestPurple, size: 28),
+          ),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Balloon Pop Adventure',
-                  style: Theme.of(context).textTheme.titleLarge,
+                  'Balloon Pop',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
@@ -366,14 +398,12 @@ class _ScoreBoard extends StatelessWidget {
                   children: [
                     _InfoChip(
                       icon: Icons.stars_rounded,
-                      label: 'Score: $score/$targetScore',
+                      label: 'Stars: $score/$targetScore',
                       color: const Color(0xFFFFB703),
                     ),
                     _InfoChip(
                       icon: Icons.celebration_rounded,
-                      label: challengeCompleted
-                          ? 'Challenge Completed'
-                          : 'Pop $targetScore balloons',
+                      label: challengeCompleted ? 'You Did It! 🎉' : 'Pop 10 Balloons!',
                       color: const Color(0xFF7B61FF),
                     ),
                   ],
@@ -390,16 +420,16 @@ class _ScoreBoard extends StatelessWidget {
                 duration: const Duration(milliseconds: 250),
                 child: IconButton.filled(
                   onPressed: onReset,
-                  iconSize: 32,
+                  iconSize: 28,
                   style: IconButton.styleFrom(
                     backgroundColor: const Color(0xFFFF8FAB),
-                    minimumSize: const Size(64, 64),
+                    minimumSize: const Size(54, 54),
                   ),
                   icon: const Icon(Icons.refresh_rounded),
                 ),
               ),
               const SizedBox(height: 4),
-              const Text('Reset'),
+              const Text('Reset', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
             ],
           ),
         ],
@@ -422,7 +452,7 @@ class _InfoChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(20),
@@ -430,12 +460,12 @@ class _InfoChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: color),
-          const SizedBox(width: 8),
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 6),
           Text(
             label,
             style: const TextStyle(
-              fontSize: 15,
+              fontSize: 14,
               fontWeight: FontWeight.w700,
               color: Color(0xFF4C3A74),
             ),
@@ -598,20 +628,19 @@ class _AnimatedBalloonState extends State<_AnimatedBalloon>
                   animation: _floatController,
                   builder: (context, child) {
                     final yOffset =
-                        math.sin(_floatController.value * math.pi) * 10;
+                        math.sin(_floatController.value * math.pi) * 12;
                     final xOffset =
-                        math.cos(_floatController.value * math.pi * 2) * 4;
+                        math.cos(_floatController.value * math.pi * 2) * 5;
 
                     return Transform.translate(
                       offset: Offset(xOffset, -yOffset),
                       child: child,
                     );
                   },
-                  // The child is isolated so the heavy paint work is not rebuilt
-                  // every frame of the floating animation.
                   child: _BalloonWidget(
                     color: widget.balloon.color,
                     size: balloonSize,
+                    emoji: widget.balloon.emoji,
                     compactLayout: widget.compactLayout,
                   ),
                 ),
@@ -628,11 +657,13 @@ class _BalloonWidget extends StatelessWidget {
   const _BalloonWidget({
     required this.color,
     required this.size,
+    required this.emoji,
     required this.compactLayout,
   });
 
   final Color color;
   final double size;
+  final String emoji;
   final bool compactLayout;
 
   @override
@@ -647,6 +678,7 @@ class _BalloonWidget extends StatelessWidget {
         clipBehavior: Clip.none,
         alignment: Alignment.topCenter,
         children: [
+          // Balloon Body
           Container(
             width: size,
             height: size,
@@ -661,16 +693,29 @@ class _BalloonWidget extends StatelessWidget {
                 ),
               ],
             ),
-            child: Align(
-              alignment: const Alignment(-0.2, -0.2),
-              child: Container(
-                width: size * 0.22,
-                height: size * 0.3,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(24),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Highlight Reflection
+                Align(
+                  alignment: const Alignment(-0.35, -0.35),
+                  child: Container(
+                    width: size * 0.2,
+                    height: size * 0.2,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.35),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
                 ),
-              ),
+                // Emoji drawn on balloon
+                Center(
+                  child: Text(
+                    emoji,
+                    style: TextStyle(fontSize: size * 0.42),
+                  ),
+                ),
+              ],
             ),
           ),
           Positioned(
@@ -716,25 +761,36 @@ class _RewardBurstState extends State<_RewardBurst>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _fadeAnimation;
-  late final Animation<double> _riseAnimation;
   late final Animation<double> _scaleAnimation;
+  late final Animation<Alignment> _alignmentAnimation;
+  late final String _encouragement;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 700),
+      duration: const Duration(milliseconds: 850),
     )..forward();
-    _fadeAnimation = Tween<double>(begin: 1, end: 0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-    );
-    _riseAnimation = Tween<double>(begin: 0, end: -38).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
-    );
-    _scaleAnimation = Tween<double>(begin: 0.7, end: 1.25).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.elasticOut),
-    );
+
+    _fadeAnimation = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween<double>(begin: 1.0, end: 1.0), weight: 60),
+      TweenSequenceItem(tween: Tween<double>(begin: 1.0, end: 0.0), weight: 40),
+    ]).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+
+    _scaleAnimation = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween<double>(begin: 0.5, end: 1.25).chain(CurveTween(curve: Curves.elasticOut)), weight: 40),
+      TweenSequenceItem(tween: Tween<double>(begin: 1.25, end: 0.6), weight: 60),
+    ]).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+
+    // Flies from pop site straight to the scoreboard top-left corner
+    _alignmentAnimation = AlignmentTween(
+      begin: widget.alignment,
+      end: const Alignment(-0.75, -1.25),
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOutBack));
+
+    final encouragements = ['Wow!', 'Super!', 'Yay!', 'Pop!', 'Awesome!', 'Great!', 'Hooray!', 'Excellent!'];
+    _encouragement = encouragements[math.Random().nextInt(encouragements.length)];
   }
 
   @override
@@ -745,39 +801,59 @@ class _RewardBurstState extends State<_RewardBurst>
 
   @override
   Widget build(BuildContext context) {
-    final fontSize = widget.compactLayout ? 24.0 : 28.0;
+    final fontSize = widget.compactLayout ? 20.0 : 24.0;
 
     return IgnorePointer(
-      child: Align(
-        alignment: widget.alignment,
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, child) {
-            return Transform.translate(
-              offset: Offset(0, _riseAnimation.value),
-              child: Opacity(
-                opacity: _fadeAnimation.value,
-                child: Transform.scale(
-                  scale: _scaleAnimation.value,
-                  child: child,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          return Align(
+            alignment: _alignmentAnimation.value,
+            child: Opacity(
+              opacity: _fadeAnimation.value,
+              child: Transform.scale(
+                scale: _scaleAnimation.value,
+                child: child,
+              ),
+            ),
+          );
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.95),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: const Color(0xFFFFB703),
+              width: 2.5,
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Colors.black12,
+                blurRadius: 8,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _encouragement,
+                style: TextStyle(
+                  fontSize: fontSize - 4,
+                  fontWeight: FontWeight.w900,
+                  color: AppTheme.forestPurple,
                 ),
               ),
-            );
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.9),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Text(
-              '+1 ⭐',
-              style: TextStyle(
-                fontSize: fontSize,
-                fontWeight: FontWeight.w800,
-                color: const Color(0xFFEF8E00),
+              const SizedBox(width: 6),
+              Text(
+                '⭐',
+                style: TextStyle(
+                  fontSize: fontSize,
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -920,7 +996,7 @@ class _CompletionOverlayState extends State<_CompletionOverlay>
 
     return Positioned.fill(
       child: Container(
-        color: Colors.white.withValues(alpha: 0.25),
+        color: Colors.black26,
         child: Center(
           child: FadeTransition(
             opacity: _cardOpacity,
@@ -945,7 +1021,7 @@ class _CompletionOverlayState extends State<_CompletionOverlay>
                       vertical: compactLayout ? 24 : 32,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.98),
+                      color: Colors.white,
                       borderRadius: BorderRadius.circular(32),
                       border: Border.all(
                         color: const Color(0xFFFFE066),
@@ -971,7 +1047,7 @@ class _CompletionOverlayState extends State<_CompletionOverlay>
                               shape: BoxShape.circle,
                               gradient: const LinearGradient(
                                 colors: <Color>[
-                                  Color(0xFFFFE066),
+                                  Color(0xFFFFEA79),
                                   Color(0xFFFFB703),
                                 ],
                               ),
@@ -1000,7 +1076,7 @@ class _CompletionOverlayState extends State<_CompletionOverlay>
                                     color: const Color(0xFF19A35B),
                                   ),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 6),
                         Text(
                           'You are a Balloon Pop Champion!',
                           textAlign: TextAlign.center,
@@ -1008,31 +1084,84 @@ class _CompletionOverlayState extends State<_CompletionOverlay>
                               .textTheme
                               .headlineMedium
                               ?.copyWith(
-                                fontSize: compactLayout ? 26 : 32,
+                                fontSize: compactLayout ? 24 : 30,
                                 color: const Color(0xFF3B2A64),
                               ),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'You popped all 10 balloons!',
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodyLarge,
+                        const SizedBox(height: 12),
+                        // Badge Unlocked Celebration area
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFE066).withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: const Color(0xFFFFB703), width: 1.5),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white,
+                                ),
+                                alignment: Alignment.center,
+                                child: const Text('🎈', style: TextStyle(fontSize: 20)),
+                              ),
+                              const SizedBox(width: 10),
+                              const Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'New Badge Earned!',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFFC48D00),
+                                    ),
+                                  ),
+                                  Text(
+                                    'Balloon Champion',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w900,
+                                      color: Color(0xFF4C3A74),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 20),
                         SizedBox(
                           width: double.infinity,
                           child: FilledButton.icon(
                             onPressed: widget.onPlayAgain,
-                            icon: const Icon(Icons.play_arrow_rounded),
+                            icon: const Icon(Icons.refresh_rounded),
                             label: const Text('Play Again'),
                             style: FilledButton.styleFrom(
                               backgroundColor: const Color(0xFFFF7B8A),
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 18),
-                              textStyle: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        // Back to Map Button
+                        TextButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                          },
+                          icon: const Icon(Icons.map_rounded, color: Color(0xFF6F5F9D)),
+                          label: const Text(
+                            'Back to Map 🎒',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF6F5F9D),
                             ),
                           ),
                         ),
@@ -1135,6 +1264,7 @@ class _BalloonData {
     required this.color,
     required this.sizeFactor,
     required this.swayDurationMs,
+    required this.emoji,
   });
 
   final int id;
@@ -1142,6 +1272,7 @@ class _BalloonData {
   final Color color;
   final double sizeFactor;
   final int swayDurationMs;
+  final String emoji;
   bool isPopped = false;
 }
 

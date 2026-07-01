@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 
-/// Full-screen celebration shown when the 5-flower hunt is complete.
+/// Full-screen celebration overlay shown when the 5-flower hunt is complete.
 class HuntCompletionOverlay extends StatefulWidget {
   const HuntCompletionOverlay({
     super.key,
@@ -77,6 +77,7 @@ class _HuntCompletionOverlayState extends State<HuntCompletionOverlay>
     return Positioned.fill(
       child: Stack(
         children: [
+          // Emitter Confetti Particle layers
           Positioned.fill(
             child: IgnorePointer(
               child: Stack(
@@ -108,8 +109,9 @@ class _HuntCompletionOverlayState extends State<HuntCompletionOverlay>
               ),
             ),
           ),
+          // Backdrop blur card overlay
           Container(
-            color: Colors.white.withValues(alpha: 0.25),
+            color: Colors.black26,
             child: Center(
               child: FadeTransition(
                 opacity: _cardOpacity,
@@ -124,7 +126,7 @@ class _HuntCompletionOverlayState extends State<HuntCompletionOverlay>
                       vertical: compactLayout ? 24 : 32,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.98),
+                      color: Colors.white,
                       borderRadius: BorderRadius.circular(32),
                       border: Border.all(color: AppTheme.sunshineYellow, width: 4),
                       boxShadow: [
@@ -138,14 +140,33 @@ class _HuntCompletionOverlayState extends State<HuntCompletionOverlay>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        // Pulsing Trophy
                         ScaleTransition(
                           scale: _trophyBounce,
-                          child: const Text(
-                            '🏆',
-                            style: TextStyle(fontSize: 72),
+                          child: Container(
+                            width: compactLayout ? 88 : 104,
+                            height: compactLayout ? 88 : 104,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: const LinearGradient(
+                                colors: <Color>[
+                                  Color(0xFFFFEA79),
+                                  Color(0xFFFFB703),
+                                ],
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFFFFB703).withValues(alpha: 0.45),
+                                  blurRadius: 18,
+                                  offset: const Offset(0, 8),
+                                ),
+                              ],
+                            ),
+                            alignment: Alignment.center,
+                            child: const Text('🏆', style: TextStyle(fontSize: 52)),
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 18),
                         Text(
                           'Nature Champion!',
                           textAlign: TextAlign.center,
@@ -154,32 +175,91 @@ class _HuntCompletionOverlayState extends State<HuntCompletionOverlay>
                                 color: AppTheme.meadowGreen,
                               ),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 6),
                         Text(
                           'You found all 5 flowers!',
                           textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.titleLarge,
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                color: AppTheme.forestPurple,
+                              ),
                         ),
-                        const SizedBox(height: 14),
-                        const Text(
-                          '⭐⭐⭐⭐⭐',
-                          style: TextStyle(fontSize: 32, height: 1.2),
+                        const SizedBox(height: 18),
+                        // Badge Earned Display
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: AppTheme.meadowGreen.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: AppTheme.meadowGreen.withValues(alpha: 0.4),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white,
+                                ),
+                                alignment: Alignment.center,
+                                child: const Text('🌸', style: TextStyle(fontSize: 20)),
+                              ),
+                              const SizedBox(width: 10),
+                              const Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'New Badge Earned!',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppTheme.leafGreen,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Nature Ranger',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w900,
+                                      color: Color(0xFF4C3A74),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 24),
                         SizedBox(
                           width: double.infinity,
                           child: FilledButton.icon(
                             onPressed: widget.onPlayAgain,
-                            icon: const Icon(Icons.play_arrow_rounded),
+                            icon: const Icon(Icons.refresh_rounded),
                             label: const Text('Play Again'),
                             style: FilledButton.styleFrom(
                               backgroundColor: AppTheme.meadowGreen,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 18),
-                              textStyle: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        // Back to Map Button
+                        TextButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                          },
+                          icon: const Icon(Icons.map_rounded, color: Color(0xFF6F5F9D)),
+                          label: const Text(
+                            'Back to Map 🎒',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF6F5F9D),
                             ),
                           ),
                         ),

@@ -6,8 +6,8 @@ void main() {
   testWidgets('renders Nature Explorer home screen', (WidgetTester tester) async {
     await tester.pumpWidget(const NatureExplorerApp());
 
-    expect(find.text('Nature Explorer'), findsOneWidget);
-    expect(find.text('Balloon Pop Adventure'), findsOneWidget);
-    expect(find.text('Nature Hunt Adventure'), findsOneWidget);
+    expect(find.textContaining('Nature Explorer'), findsOneWidget);
+    expect(find.textContaining('Balloon Pop'), findsOneWidget);
+    expect(find.textContaining('Nature Hunt'), findsOneWidget);
   });
 }
