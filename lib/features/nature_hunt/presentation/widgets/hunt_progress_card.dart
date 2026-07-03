@@ -15,8 +15,14 @@ class HuntProgressCard extends StatelessWidget {
   final int targetCount;
   final bool challengeCompleted;
 
-  static const List<String> _flowerStamps = ['🌹', '🌻', '🌸', '🪻', '🌷'];
-  static const List<String> _flowerNames = ['Rose', 'Sunflower', 'Blossom', 'Bluebell', 'Tulip'];
+  static const List<String> _flowerStamps = ['🌸', '🌼', '🌺', '🌻', '🌷'];
+  static const List<String> _flowerNames = [
+    'Flower #1',
+    'Flower #2',
+    'Flower #3',
+    'Flower #4',
+    'Flower #5'
+  ];
 
   @override
   Widget build(BuildContext context) {

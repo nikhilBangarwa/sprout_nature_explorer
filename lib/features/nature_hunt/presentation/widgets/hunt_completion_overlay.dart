@@ -221,7 +221,7 @@ class _HuntCompletionOverlayState extends State<HuntCompletionOverlay>
                                     ),
                                   ),
                                   Text(
-                                    'Nature Ranger',
+                                    'Flower Expert',
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w900,

@@ -274,10 +274,16 @@ class _NatureHuntScreenState extends State<NatureHuntScreen> {
     if (_isAnalyzing) {
       pipSpeech = "Pip: Hmm... let me look closely at this photo! 🔍";
     } else if (_challengeCompleted) {
-      pipSpeech = "Pip: Hurray! You're a certified Nature Ranger! 🏆";
+      pipSpeech = "Pip: Hurray! You've completed your Field Guide collection! 👑";
     } else if (_capturedImagePath != null) {
       if (_lastMatch?.foundFlower == true) {
-        pipSpeech = "Pip: Wow! A beautiful flower! Stamp it in your book! 🌸";
+        pipSpeech = switch (_flowerCount) {
+          1 => "Pip: Wow! A beautiful flower! Let's add it to your collection! 🌸",
+          2 => "Pip: Amazing discovery, Explorer! 🌼",
+          3 => "Pip: Great job! Another flower added to your field guide! 🌺",
+          4 => "Pip: Incredible! Only one more flower to go! 🌻",
+          _ => "Pip: Hurray! You've completed your Field Guide collection! 👑",
+        };
       } else {
         pipSpeech = "Pip: I didn't see a flower there. Let's try again! 🔄";
       }
